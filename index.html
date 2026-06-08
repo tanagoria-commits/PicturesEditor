@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Редактор изображений</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        .canvas-container {
+            background-image: 
+                linear-gradient(45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+        }
+        input[type="range"] {
+            accent-color: #3b82f6;
+        }
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: 2px solid #334155;
+            border-radius: 0.5rem;
+            padding: 2px;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: none;
+            border-radius: 0.25rem;
+        }
+        .sticker-btn {
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        .sticker-btn:hover {
+            transform: scale(1.1);
+            background-color: #334155;
+        }
+        .upload-sticker-btn {
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+        .upload-sticker-btn:hover {
+            background-color: #334155;
+            border-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-slate-800 border-b border-slate-700 p-4 flex items-center justify-between shrink-0">
+        <h1 class="text-xl font-bold text-blue-400 flex items-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            Редактор изображений
+        </h1>
+        <div class="flex gap-3">
+            <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Загрузить фон
+                <input type="file" id="imageLoader" accept="image/*" class="hidden">
+            </label>
+            <button id="downloadBtn" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Скачать
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex overflow-hidden">
+        <!-- Sidebar -->
+        <aside class="w-80 bg-slate-800 border-r border-slate-700 flex flex-col overflow-y-auto shrink-0">
+            
+            <!-- Color Adjustments -->
+            <div class="p-5 border-b border-slate-700">
+                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Цветокоррекция фона</h2>
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Яркость</span>
+                            <span id="brightnessVal" class="text-slate-400">0</span>
+                        </div>
+                        <input type="range" id="brightness" min="-1" max="1" step="0.05" value="0" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer" disabled>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Контраст</span>
+                            <span id="contrastVal" class="text-slate-400">0</span>
+                        </div>
+                        <input type="range" id="contrast" min="-1" max="1" step="0.05" value="0" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer" disabled>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Насыщенность</span>
+                            <span id="saturationVal" class="text-slate-400">0</span>
+                        </div>
+                        <input type="range" id="saturation" min="-1" max="1" step="0.05" value="0" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer" disabled>
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Оттенок (Hue)</span>
+                            <span id="hueVal" class="text-slate-400">0</span>
+                        </div>
+                        <input type="range" id="hue" min="-2" max="2" step="0.1" value="0" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer" disabled>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stickers -->
+            <div class="p-5 border-b border-slate-700">
+                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Стикеры</h2>
+                
+                <label class="upload-sticker-btn flex flex-col items-center justify-center w-full p-4 mb-4 border-2 border-dashed border-slate-600 rounded-lg cursor-pointer bg-slate-700/50 hover:bg-slate-700 transition">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span class="text-sm font-medium text-slate-300">Загрузить свой стикер</span>
+                    <input type="file" id="stickerLoader" accept="image/*" class="hidden">
+                </label>
+
+                <div class="grid grid-cols-4 gap-2">
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🔥">🔥</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="⭐">⭐</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="❤️">❤️</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="😎">😎</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🎉">🎉</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🚀">🚀</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="💡">💡</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🌈">🌈</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🦄">🦄</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🍕">🍕</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🎵">🎵</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🐱">🐱</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🌟">🌟</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🎈">🎈</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🍄">🍄</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🦋">🦋</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="👑">👑</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="💎">💎</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="🍀">🍀</button>
+                    <button class="sticker-btn text-3xl p-2 rounded-lg bg-slate-700" data-sticker="👻">👻</button>
+                </div>
+            </div>
+
+            <!-- Glow Effects -->
+            <div class="p-5">
+                <h2 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-4">Эффекты объекта</h2>
+                <p class="text-xs text-slate-500 mb-3">Выберите стикер или картинку на холсте, чтобы настроить свечение.</p>
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-sm mb-1">
+                            <span>Интенсивность свечения</span>
+                            <span id="glowVal" class="text-slate-400">0</span>
+                        </div>
+                        <input type="range" id="glowIntensity" min="0" max="50" step="1" value="0" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer" disabled>
+                    </div>
+                    <div>
+                        <label class="text-sm block mb-1">Цвет свечения</label>
+                        <div class="flex items-center gap-3">
+                            <input type="color" id="glowColor" value="#3b82f6" class="w-10 h-10 rounded cursor-pointer bg-transparent" disabled>
+                            <span class="text-xs text-slate-400">Нажмите для выбора</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Canvas Area -->
+        <section class="flex-1 bg-slate-900 flex items-center justify-center p-8 relative overflow-auto">
+            <div id="canvasWrapper" class="relative canvas-container rounded-lg overflow-hidden border border-slate-700">
+                <canvas id="editorCanvas"></canvas>
+                <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500 pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <p class="text-lg font-medium">Загрузите изображение для начала работы</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvasElement = document.getElementById('editorCanvas');
+            const canvasWrapper = document.getElementById('canvasWrapper');
+            const placeholder = document.getElementById('placeholder');
+            const imageLoader = document.getElementById('imageLoader');
+            const stickerLoader = document.getElementById('stickerLoader');
+            const downloadBtn = document.getElementById('downloadBtn');
+            
+            // Color Controls
+            const brightnessInput = document.getElementById('brightness');
+            const contrastInput = document.getElementById('contrast');
+            const saturationInput = document.getElementById('saturation');
+            const hueInput = document.getElementById('hue');
+            
+            const brightnessVal = document.getElementById('brightnessVal');
+            const contrastVal = document.getElementById('contrastVal');
+            const saturationVal = document.getElementById('saturationVal');
+            const hueVal = document.getElementById('hueVal');
+
+            // Glow Controls
+            const glowIntensityInput = document.getElementById('glowIntensity');
+            const glowColorInput = document.getElementById('glowColor');
+            const glowVal = document.getElementById('glowVal');
+
+            // Initialize Fabric Canvas
+            const fabricCanvas = new fabric.Canvas('editorCanvas', {
+                width: 800,
+                height: 600,
+                backgroundColor: null,
+                preserveObjectStacking: true
+            });
+
+            // Background Image Upload
+            imageLoader.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    fabric.Image.fromURL(event.target.result, (img) => {
+                        const scale = Math.min(800 / img.width, 600 / img.height);
+                        img.set({
+                            scaleX: scale,
+                            scaleY: scale,
+                            left: (800 - img.width * scale) / 2,
+                            top: (600 - img.height * scale) / 2,
+                            selectable: false,
+                            evented: false
+                        });
+                        
+                        fabricCanvas.setBackgroundImage(img, fabricCanvas.renderAll.bind(fabricCanvas));
+                        
+                        placeholder.style.display = 'none';
+                        downloadBtn.disabled = false;
+                        brightnessInput.disabled = false;
+                        contrastInput.disabled = false;
+                        saturationInput.disabled = false;
+                        hueInput.disabled = false;
+                        
+                        brightnessInput.value = 0;
+                        contrastInput.value = 0;
+                        saturationInput.value = 0;
+                        hueInput.value = 0;
+                        updateFilterLabels();
+                        applyFilters();
+                    });
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Custom Sticker Upload
+            stickerLoader.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                if (!fabricCanvas.backgroundImage) {
+                    alert('Сначала загрузите фоновое изображение!');
+                    stickerLoader.value = '';
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    fabric.Image.fromURL(event.target.result, (img) => {
+                        // Scale down large images to a reasonable sticker size
+                        img.scaleToWidth(150);
+                        img.set({
+                            left: 400,
+                            top: 300,
+                            originX: 'center',
+                            originY: 'center',
+                            selectable: true,
+                            hasControls: true,
+                            hasBorders: true
+                        });
+                        
+                        fabricCanvas.add(img);
+                        fabricCanvas.setActiveObject(img);
+                        fabricCanvas.renderAll();
+                    });
+                };
+                reader.readAsDataURL(file);
+                // Reset input so the same file can be selected again if needed
+                stickerLoader.value = '';
+            });
+
+            // Filter Application
+            function applyFilters() {
+                const bgImage = fabricCanvas.backgroundImage;
+                if (!bgImage) return;
+
+                bgImage.filters = [
+                    new fabric.Image.filters.Brightness({ brightness: parseFloat(brightnessInput.value) }),
+                    new fabric.Image.filters.Contrast({ contrast: parseFloat(contrastInput.value) }),
+                    new fabric.Image.filters.Saturation({ saturation: parseFloat(saturationInput.value) }),
+                    new fabric.Image.filters.HueRotation({ rotation: parseFloat(hueInput.value) })
+                ];
+                
+                bgImage.applyFilters();
+                fabricCanvas.renderAll();
+            }
+
+            function updateFilterLabels() {
+                brightnessVal.textContent = brightnessInput.value;
+                contrastVal.textContent = contrastInput.value;
+                saturationVal.textContent = saturationInput.value;
+                hueVal.textContent = hueInput.value;
+            }
+
+            [brightnessInput, contrastInput, saturationInput, hueInput].forEach(input => {
+                input.addEventListener('input', () => {
+                    updateFilterLabels();
+                    applyFilters();
+                });
+            });
+
+            // Add Emoji Sticker
+            document.querySelectorAll('.sticker-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!fabricCanvas.backgroundImage) {
+                        alert('Сначала загрузите фоновое изображение!');
+                        return;
+                    }
+                    const emoji = btn.getAttribute('data-sticker');
+                    const text = new fabric.Text(emoji, {
+                        left: 400,
+                        top: 300,
+                        fontSize: 80,
+                        originX: 'center',
+                        originY: 'center',
+                        selectable: true,
+                        hasControls: true,
+                        hasBorders: true
+                    });
+                    
+                    fabricCanvas.add(text);
+                    fabricCanvas.setActiveObject(text);
+                    fabricCanvas.renderAll();
+                });
+            });
+
+            // Glow Logic
+            function updateGlow() {
+                const activeObj = fabricCanvas.getActiveObject();
+                if (!activeObj) return;
+
+                const intensity = parseInt(glowIntensityInput.value);
+                const color = glowColorInput.value;
+
+                glowVal.textContent = intensity;
+
+                if (intensity > 0) {
+                    activeObj.set('shadow', new fabric.Shadow({
+                        color: color,
+                        blur: intensity,
+                        offsetX: 0,
+                        offsetY: 0
+                    }));
+                } else {
+                    activeObj.set('shadow', null);
+                }
+                fabricCanvas.renderAll();
+            }
+
+            function updateGlowControls() {
+                const activeObj = fabricCanvas.getActiveObject();
+                // Enable for any selectable object (emojis or custom images), but not background
+                if (activeObj && activeObj.selectable) {
+                    glowIntensityInput.disabled = false;
+                    glowColorInput.disabled = false;
+                    
+                    if (activeObj.shadow) {
+                        glowIntensityInput.value = activeObj.shadow.blur || 0;
+                        glowColorInput.value = activeObj.shadow.color || '#3b82f6';
+                    } else {
+                        glowIntensityInput.value = 0;
+                        glowColorInput.value = '#3b82f6';
+                    }
+                    glowVal.textContent = glowIntensityInput.value;
+                } else {
+                    glowIntensityInput.disabled = true;
+                    glowColorInput.disabled = true;
+                }
+            }
+
+            glowIntensityInput.addEventListener('input', updateGlow);
+            glowColorInput.addEventListener('input', updateGlow);
+
+            fabricCanvas.on('selection:created', updateGlowControls);
+            fabricCanvas.on('selection:updated', updateGlowControls);
+            fabricCanvas.on('selection:cleared', () => {
+                glowIntensityInput.disabled = true;
+                glowColorInput.disabled = true;
+            });
+            fabricCanvas.on('object:modified', updateGlowControls);
+
+            // Delete selected object with Delete key
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Delete' || e.key === 'Backspace') {
+                    const activeObj = fabricCanvas.getActiveObject();
+                    if (activeObj && activeObj.selectable) {
+                        fabricCanvas.remove(activeObj);
+                        fabricCanvas.discardActiveObject();
+                        fabricCanvas.renderAll();
+                    }
+                }
+            });
+
+            // Download
+            downloadBtn.addEventListener('click', () => {
+                fabricCanvas.discardActiveObject();
+                fabricCanvas.renderAll();
+
+                const dataURL = fabricCanvas.toDataURL({
+                    format: 'png',
+                    quality: 1,
+                    multiplier: 2
+                });
+
+                const link = document.createElement('a');
+                link.download = 'edited-image-' + Date.now() + '.png';
+                link.href = dataURL;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+        });
+    </script>
+</body>
+</html>
+
